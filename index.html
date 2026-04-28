@@ -12,11 +12,8 @@
     body { background: #F5F5F7; }
     @keyframes spin { to { transform: rotate(360deg); } }
     button:active { opacity: 0.82; }
-
-    /* ── Clé API manquante ── */
     #api-warning {
-      display: none;
-      position: fixed; inset: 0; background: #F5F5F7;
+      display: none; position: fixed; inset: 0; background: #F5F5F7;
       font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       align-items: center; justify-content: center; z-index: 9999; padding: 24px;
     }
@@ -26,7 +23,6 @@
     }
     #api-warning h1 { font-size: 22px; font-weight: 800; margin: 16px 0 12px; }
     #api-warning p  { color: #6E6E73; font-size: 15px; line-height: 1.6; margin-bottom: 20px; }
-    #api-warning code { display: block; background: #1D1D1F; color: #30D158; padding: 10px 14px; border-radius: 8px; font-size: 13px; text-align: left; margin: 8px 0 16px; }
     #api-key-input {
       width: 100%; padding: 14px 16px; border-radius: 12px; border: 1.5px solid #E8E8ED;
       font-size: 14px; outline: none; margin-bottom: 12px; font-family: monospace;
@@ -37,64 +33,87 @@
       color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 700;
       cursor: pointer; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
     }
+    #api-key-error { color: #CC0000; font-size: 13px; margin-top: 8px; display: none; }
     #api-key-note { font-size: 12px; color: #98989D; margin-top: 12px; }
   </style>
 </head>
 <body>
 
-<!-- Écran clé API -->
 <div id="api-warning">
   <div class="box">
     <div style="font-size:48px">🔑</div>
     <h1>Entre ta clé API Anthropic</h1>
-    <p>Pour utiliser PromptCraft, tu as besoin d'une clé API Anthropic gratuite.</p>
-    <input id="api-key-input" type="password" placeholder="sk-ant-..." />
+    <p>Pour utiliser PromptCraft, tu as besoin d'une clé API Anthropic.</p>
+    <input id="api-key-input" type="password" placeholder="sk-ant-api03-..." />
+    <p id="api-key-error">❌ Clé invalide — elle doit commencer par sk-ant-</p>
     <button id="api-key-btn" onclick="saveKey()">Démarrer PromptCraft ✦</button>
-    <p id="api-key-note">Obtiens ta clé sur <strong>console.anthropic.com</strong> → API Keys<br>Ta clé est sauvegardée localement sur ton appareil.</p>
+    <p id="api-key-note">
+      Obtiens ta clé sur <strong>console.anthropic.com</strong> → API Keys<br>
+      Ta clé est sauvegardée uniquement sur ton appareil.
+    </p>
   </div>
 </div>
 
 <div id="root"></div>
 
+<!-- ── Clé API : accessible globalement AVANT le code React ── -->
 <script>
-  // Gestion de la clé API
-  function saveKey() {
-    const val = document.getElementById('api-key-input').value.trim();
-    if (!val.startsWith('sk-')) { alert('Clé invalide — elle doit commencer par sk-ant-...'); return; }
-    localStorage.setItem('anthropic_key', val);
-    document.getElementById('api-warning').style.display = 'none';
-    renderApp();
-  }
-  function getKey() { return localStorage.getItem('anthropic_key') || ''; }
-  window.onload = () => {
-    if (!getKey()) {
-      document.getElementById('api-warning').style.display = 'flex';
-    } else {
-      renderApp();
-    }
+  // Ces fonctions sont sur window donc accessibles partout
+  window.getKey = function() {
+    return localStorage.getItem('pc_api_key') || '';
   };
+  window.saveKey = function() {
+    const val = document.getElementById('api-key-input').value.trim();
+    const errEl = document.getElementById('api-key-error');
+    if (!val.startsWith('sk-')) {
+      errEl.style.display = 'block';
+      return;
+    }
+    errEl.style.display = 'none';
+    localStorage.setItem('pc_api_key', val);
+    document.getElementById('api-warning').style.display = 'none';
+    if (window._renderApp) window._renderApp();
+  };
+  window.clearKey = function() {
+    localStorage.removeItem('pc_api_key');
+    location.reload();
+  };
+
+  // Aussi : permettre "Entrée" pour valider
+  document.addEventListener('DOMContentLoaded', function() {
+    var input = document.getElementById('api-key-input');
+    if (input) input.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') window.saveKey();
+    });
+    if (!window.getKey()) {
+      document.getElementById('api-warning').style.display = 'flex';
+    }
+  });
 </script>
 
+<!-- ── App React ── -->
 <script type="text/babel">
 const { useState } = React;
 
 const DOMAINS = [
-  { id: "business",  label: "Business & Startup",   icon: "💼", color: "#0A84FF" },
-  { id: "health",    label: "Santé & Bien-être",     icon: "🏥", color: "#30D158" },
-  { id: "tech",      label: "Tech & Code",            icon: "💻", color: "#5E5CE6" },
-  { id: "finance",   label: "Finance Personnelle",   icon: "📈", color: "#FF9F0A" },
-  { id: "education", label: "Formation & Éducation", icon: "🎓", color: "#64D2FF" },
-  { id: "marketing", label: "Marketing & LinkedIn",  icon: "📣", color: "#FF375F" },
-  { id: "creative",  label: "Créativité & Écriture", icon: "🎨", color: "#BF5AF2" },
-  { id: "other",     label: "Autre sujet",            icon: "✨", color: "#98989D" },
+  { id: "business",  label: "Business & Startup",    icon: "💼", color: "#0A84FF" },
+  { id: "health",    label: "Santé & Bien-être",      icon: "🏥", color: "#30D158" },
+  { id: "tech",      label: "Tech & Code",             icon: "💻", color: "#5E5CE6" },
+  { id: "finance",   label: "Finance Personnelle",    icon: "📈", color: "#FF9F0A" },
+  { id: "education", label: "Formation & Éducation",  icon: "🎓", color: "#64D2FF" },
+  { id: "marketing", label: "Marketing & LinkedIn",   icon: "📣", color: "#FF375F" },
+  { id: "creative",  label: "Créativité & Écriture",  icon: "🎨", color: "#BF5AF2" },
+  { id: "other",     label: "Autre sujet",             icon: "✨", color: "#98989D" },
 ];
 const LEVELS  = ["Débutant", "Intermédiaire", "Expert"];
 const FORMATS = ["Liste à puces","Étapes numérotées","Tableau comparatif","Paragraphes détaillés","Résumé court","Plan de cours"];
 const TONES   = ["Pédagogique","Professionnel","Bienveillant","Direct & concis","Inspirant","Technique"];
 const F = { fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" };
 
+// ── Appel API Claude ──────────────────────────────────────────────────────────
 const callClaude = async (userMessage, systemMessage) => {
-  const apiKey = getKey();
+  const apiKey = window.getKey(); // ← utilise la fonction globale
+  if (!apiKey) throw new Error("Clé API manquante");
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -115,6 +134,7 @@ const callClaude = async (userMessage, systemMessage) => {
   return data.content?.filter(b => b.type === "text").map(b => b.text).join("") || "";
 };
 
+// ── Composant principal ───────────────────────────────────────────────────────
 function App() {
   const [step, setStep] = useState(1);
   const [domain, setDomain] = useState(null);
@@ -140,6 +160,7 @@ function App() {
   const domainColor = DOMAINS.find(d => d.id === domain)?.color || "#0A84FF";
   const domainLabel = DOMAINS.find(d => d.id === domain)?.label || "";
 
+  // Reformuler l'idée
   const handleReformulate = async () => {
     setIdeaLoading(true); setIdeaError(""); setIdeaReform("");
     try {
@@ -149,9 +170,11 @@ function App() {
     finally { setIdeaLoading(false); }
   };
 
+  // Construire le prompt final
   const buildPrompt = () =>
     `Tu es un expert en ${domainLabel} avec une expérience solide et une capacité pédagogique exceptionnelle.\n\nMISSION : ${mission || `Aide-moi à comprendre et maîtriser : ${subject}`}\n\nMON CONTEXTE : Je suis de niveau ${level} sur ce sujet : "${subject}". J'ai besoin d'une réponse adaptée à mon niveau.\n\nFORMAT ATTENDU : Réponds sous forme de ${format.toLowerCase()}, avec un ton ${tone.toLowerCase()}.\n\nCONTRAINTES : ${constraint || "Utilise un langage clair, des exemples concrets, et assure-toi que la réponse soit immédiatement applicable."}\n\nBONUS : À la fin de ta réponse, donne-moi les 3 prochaines étapes concrètes pour approfondir ce sujet.`;
 
+  // Générer
   const handleGenerate = async () => {
     if (!domain || !subject) return;
     const prompt = buildPrompt();
@@ -160,12 +183,18 @@ function App() {
     try {
       const text = await callClaude(prompt);
       setClaudeResponse(text);
-      setHistory(prev => [{ id: Date.now(), domain: domainLabel, subject, prompt, response: text, date: new Date().toLocaleDateString("fr-FR") }, ...prev].slice(0, 10));
+      setHistory(prev => [{
+        id: Date.now(), domain: domainLabel, subject, prompt, response: text,
+        date: new Date().toLocaleDateString("fr-FR")
+      }, ...prev].slice(0, 10));
     } catch(e) { setError(e.message); }
     finally { setLoading(false); }
   };
 
-  const handleCopy = (text) => { navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); };
+  const handleCopy = (text) => {
+    navigator.clipboard.writeText(text);
+    setCopied(true); setTimeout(() => setCopied(false), 2000);
+  };
 
   const handleReset = () => {
     setStep(1); setDomain(null); setRawIdea(""); setIdeaReform(""); setIdeaError("");
@@ -176,22 +205,29 @@ function App() {
   return (
     <div style={{ minHeight:"100vh", background:"#F5F5F7", ...F, color:"#1D1D1F" }}>
 
-      {/* Header */}
-      <div style={{ background:"rgba(255,255,255,0.92)", backdropFilter:"blur(20px)", borderBottom:"1px solid rgba(0,0,0,0.08)", padding:"0 24px", position:"sticky", top:0, zIndex:100, display:"flex", alignItems:"center", justifyContent:"space-between", height:60 }}>
+      {/* ── Header ── */}
+      <div style={{ background:"rgba(255,255,255,0.92)", backdropFilter:"blur(20px)", borderBottom:"1px solid rgba(0,0,0,0.08)", padding:"0 20px", position:"sticky", top:0, zIndex:100, display:"flex", alignItems:"center", justifyContent:"space-between", height:60 }}>
         <div style={{ display:"flex", alignItems:"center", gap:10 }}>
           <div style={{ width:32, height:32, borderRadius:8, background:"linear-gradient(135deg,#0A84FF,#5E5CE6)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, color:"#fff" }}>✦</div>
           <span style={{ fontWeight:700, fontSize:17, letterSpacing:-0.5 }}>PromptCraft</span>
           <span style={{ background:"#F2F2F7", borderRadius:20, padding:"2px 8px", fontSize:11, fontWeight:600, color:"#6E6E73" }}>BETA</span>
         </div>
-        <button onClick={() => setShowHistory(!showHistory)}
-          style={{ background: showHistory?"#0A84FF":"#F2F2F7", color: showHistory?"#fff":"#1D1D1F", border:"none", borderRadius:20, padding:"6px 14px", fontSize:13, fontWeight:600, cursor:"pointer", ...F }}>
-          📋 Historique {history.length > 0 && `(${history.length})`}
-        </button>
+        <div style={{ display:"flex", gap:8 }}>
+          <button onClick={() => setShowHistory(!showHistory)}
+            style={{ background: showHistory?"#0A84FF":"#F2F2F7", color: showHistory?"#fff":"#1D1D1F", border:"none", borderRadius:20, padding:"6px 14px", fontSize:13, fontWeight:600, cursor:"pointer", ...F }}>
+            📋 {history.length > 0 ? `(${history.length})` : "Historique"}
+          </button>
+          <button onClick={() => window.clearKey()}
+            style={{ background:"#F2F2F7", color:"#6E6E73", border:"none", borderRadius:20, padding:"6px 12px", fontSize:12, fontWeight:600, cursor:"pointer", ...F }}
+            title="Changer de clé API">
+            🔑
+          </button>
+        </div>
       </div>
 
       <div style={{ maxWidth:720, margin:"0 auto", padding:"32px 20px" }}>
 
-        {/* History */}
+        {/* ── Historique ── */}
         {showHistory && (
           <div style={{ background:"#fff", borderRadius:20, padding:24, marginBottom:24, boxShadow:"0 2px 20px rgba(0,0,0,0.06)" }}>
             <h3 style={{ margin:"0 0 16px", fontSize:17, fontWeight:700 }}>Historique des prompts</h3>
@@ -210,7 +246,7 @@ function App() {
           </div>
         )}
 
-        {/* Progress */}
+        {/* ── Barre de progression ── */}
         {step < 4 && (
           <div style={{ marginBottom:28 }}>
             <div style={{ display:"flex", justifyContent:"space-between", marginBottom:8 }}>
@@ -223,27 +259,29 @@ function App() {
           </div>
         )}
 
-        {/* STEP 1 */}
+        {/* ══ STEP 1 ══ */}
         {step === 1 && (
           <div>
             <h1 style={{ fontSize:28, fontWeight:800, margin:"0 0 8px", letterSpacing:-0.8 }}>Générateur de Prompts</h1>
             <p style={{ color:"#6E6E73", fontSize:16, margin:"0 0 28px" }}>Crée des prompts d'expert en moins de 60 secondes</p>
 
+            {/* Domaine */}
             <div style={{ background:"#fff", borderRadius:20, padding:24, boxShadow:"0 2px 20px rgba(0,0,0,0.06)", marginBottom:16 }}>
               <h2 style={{ fontSize:17, fontWeight:700, margin:"0 0 16px" }}>1 — Choisis ton domaine</h2>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
                 {DOMAINS.map(d => (
                   <button key={d.id} onClick={() => { setDomain(d.id); setIdeaReform(""); setIdeaError(""); }}
-                    style={{ background: domain===d.id ? d.color:"#F5F5F7", color: domain===d.id?"#fff":"#1D1D1F", border:"none", borderRadius:14, padding:"14px 16px", cursor:"pointer", textAlign:"left", display:"flex", alignItems:"center", gap:10, ...F, fontSize:14, fontWeight:600, boxShadow: domain===d.id?`0 4px 16px ${d.color}40`:"none", transition:"all 0.2s" }}>
+                    style={{ background: domain===d.id?d.color:"#F5F5F7", color: domain===d.id?"#fff":"#1D1D1F", border:"none", borderRadius:14, padding:"14px 16px", cursor:"pointer", textAlign:"left", display:"flex", alignItems:"center", gap:10, ...F, fontSize:14, fontWeight:600, boxShadow: domain===d.id?`0 4px 16px ${d.color}40`:"none", transition:"all 0.2s" }}>
                     <span style={{ fontSize:20 }}>{d.icon}</span><span>{d.label}</span>
                   </button>
                 ))}
               </div>
             </div>
 
+            {/* Idée brute */}
             <div style={{ background:"#fff", borderRadius:20, padding:24, boxShadow:"0 2px 20px rgba(0,0,0,0.06)", marginBottom:16, opacity: domain?1:0.45, pointerEvents: domain?"auto":"none", transition:"opacity 0.2s" }}>
               <h2 style={{ fontSize:17, fontWeight:700, margin:"0 0 4px" }}>2 — Écris ton idée brute</h2>
-              <p style={{ color:"#98989D", fontSize:13, margin:"0 0 14px" }}>Pas besoin d'être parfait — écris comme ça vient !</p>
+              <p style={{ color:"#98989D", fontSize:13, margin:"0 0 14px" }}>Pas besoin d'être parfait — écris comme ça vient, même avec des fautes !</p>
               <textarea value={rawIdea} onChange={e => { setRawIdea(e.target.value); setIdeaReform(""); setIdeaError(""); }}
                 placeholder="Ex: je veux savoir comment gagner de l'argent avec mon téléphone c'est pour moi étudiant..."
                 rows={4}
@@ -254,13 +292,18 @@ function App() {
               <button onClick={handleReformulate} disabled={!rawIdea.trim() || ideaLoading}
                 style={{ marginTop:12, width:"100%", padding:"13px", background:(!rawIdea.trim()||ideaLoading)?"#E8E8ED":"linear-gradient(135deg,#5E5CE6,#BF5AF2)", color:(!rawIdea.trim()||ideaLoading)?"#98989D":"#fff", border:"none", borderRadius:12, fontSize:14, fontWeight:700, cursor:(!rawIdea.trim()||ideaLoading)?"not-allowed":"pointer", ...F, display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
                 {ideaLoading
-                  ? <><span style={{ width:16, height:16, border:"2px solid rgba(255,255,255,0.3)", borderTopColor:"#fff", borderRadius:"50%", animation:"spin 0.8s linear infinite", display:"inline-block" }} />Reformulation...</>
+                  ? <><span style={{ width:16, height:16, border:"2px solid rgba(255,255,255,0.3)", borderTopColor:"#fff", borderRadius:"50%", animation:"spin 0.8s linear infinite", display:"inline-block" }} />Reformulation en cours...</>
                   : "✦ Reformuler avec l'IA"}
               </button>
 
-              {ideaError && <div style={{ marginTop:12, background:"#FFF2F2", borderRadius:10, padding:12, border:"1px solid #FFD0D0" }}><p style={{ margin:0, color:"#CC0000", fontSize:13 }}>❌ {ideaError}</p></div>}
+              {ideaError && (
+                <div style={{ marginTop:12, background:"#FFF2F2", borderRadius:10, padding:12, border:"1px solid #FFD0D0" }}>
+                  <p style={{ margin:0, color:"#CC0000", fontSize:13 }}>❌ {ideaError}</p>
+                </div>
+              )}
             </div>
 
+            {/* Résultat reformulation */}
             {ideaReform && (
               <div style={{ background:"#fff", borderRadius:20, padding:24, boxShadow:"0 4px 24px rgba(94,92,230,0.12)", marginBottom:16, border:"1.5px solid #5E5CE6" }}>
                 <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:12 }}>
@@ -272,9 +315,7 @@ function App() {
                 </div>
                 <p style={{ margin:"0 0 8px", fontSize:13, color:"#98989D" }}>Tu peux encore modifier :</p>
                 <textarea value={ideaReform} onChange={e => setIdeaReform(e.target.value)} rows={3}
-                  style={{ width:"100%", padding:"12px 14px", borderRadius:10, border:"1.5px solid #C7C5F0", fontSize:14, ...F, outline:"none", resize:"vertical", boxSizing:"border-box", background:"#fff", lineHeight:1.6, marginBottom:14 }}
-                  onFocus={e => e.target.style.borderColor="#5E5CE6"}
-                  onBlur={e => e.target.style.borderColor="#C7C5F0"} />
+                  style={{ width:"100%", padding:"12px 14px", borderRadius:10, border:"1.5px solid #C7C5F0", fontSize:14, ...F, outline:"none", resize:"vertical", boxSizing:"border-box", background:"#fff", lineHeight:1.6, marginBottom:14 }} />
                 <div style={{ display:"flex", gap:10 }}>
                   <button onClick={() => { setSubject(ideaReform); setStep(2); }}
                     style={{ flex:2, padding:"13px", background:"linear-gradient(135deg,#5E5CE6,#0A84FF)", color:"#fff", border:"none", borderRadius:12, fontSize:14, fontWeight:700, cursor:"pointer", ...F }}>
@@ -297,7 +338,7 @@ function App() {
           </div>
         )}
 
-        {/* STEP 2 */}
+        {/* ══ STEP 2 ══ */}
         {step === 2 && (
           <div>
             <button onClick={() => setStep(1)} style={{ background:"none", border:"none", color:"#0A84FF", fontSize:14, fontWeight:600, cursor:"pointer", padding:0, ...F, marginBottom:16 }}>← Retour</button>
@@ -316,7 +357,7 @@ function App() {
               <label style={{ display:"block", fontWeight:700, fontSize:15, marginBottom:4 }}>Mission précise <span style={{ color:"#98989D", fontWeight:400 }}>(optionnel)</span></label>
               <p style={{ color:"#98989D", fontSize:13, margin:"0 0 10px" }}>Ce que tu veux accomplir avec cette réponse</p>
               <textarea value={mission} onChange={e => setMission(e.target.value)} rows={3}
-                placeholder="Ex: Je veux un plan d'action pour les 30 prochains jours..."
+                placeholder="Ex: Je veux un plan d'action concret pour les 30 prochains jours..."
                 style={{ width:"100%", padding:"14px 16px", borderRadius:12, border:"1.5px solid #E8E8ED", fontSize:14, ...F, outline:"none", resize:"vertical", boxSizing:"border-box", background:"#F5F5F7" }}
                 onFocus={e => e.target.style.borderColor="#0A84FF"}
                 onBlur={e => e.target.style.borderColor="#E8E8ED"} />
@@ -329,7 +370,7 @@ function App() {
           </div>
         )}
 
-        {/* STEP 3 */}
+        {/* ══ STEP 3 ══ */}
         {step === 3 && (
           <div>
             <button onClick={() => setStep(2)} style={{ background:"none", border:"none", color:"#0A84FF", fontSize:14, fontWeight:600, cursor:"pointer", padding:0, ...F, marginBottom:16 }}>← Retour</button>
@@ -384,13 +425,13 @@ function App() {
             <button onClick={handleGenerate} disabled={loading}
               style={{ width:"100%", padding:"16px", background: loading?"#E8E8ED":"linear-gradient(135deg,#0A84FF,#5E5CE6)", color: loading?"#98989D":"#fff", border:"none", borderRadius:14, fontSize:16, fontWeight:700, cursor: loading?"not-allowed":"pointer", ...F, display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
               {loading
-                ? <><span style={{ width:18, height:18, border:"2px solid rgba(255,255,255,0.3)", borderTopColor:"#fff", borderRadius:"50%", animation:"spin 0.8s linear infinite", display:"inline-block" }} />Génération...</>
+                ? <><span style={{ width:18, height:18, border:"2px solid rgba(255,255,255,0.3)", borderTopColor:"#fff", borderRadius:"50%", animation:"spin 0.8s linear infinite", display:"inline-block" }} />Génération en cours...</>
                 : "✦ Générer le prompt parfait"}
             </button>
           </div>
         )}
 
-        {/* STEP 4 */}
+        {/* ══ STEP 4 ══ */}
         {step === 4 && (
           <div>
             <div style={{ marginBottom:24, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
@@ -445,8 +486,10 @@ function App() {
               </button>
               <button onClick={() => {
                 const blob = new Blob([`PROMPT GÉNÉRÉ\n${"=".repeat(40)}\n\n${generatedPrompt}\n\nRÉPONSE CLAUDE\n${"=".repeat(40)}\n\n${claudeResponse}`], { type:"text/plain;charset=utf-8" });
-                const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-                a.download = `prompt-${subject.slice(0,20).replace(/\s/g,"-")}.txt`; a.click();
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(blob);
+                a.download = `prompt-${subject.slice(0,20).replace(/\s/g,"-")}.txt`;
+                a.click();
               }} style={{ padding:"14px 20px", background:"#F2F2F7", border:"none", borderRadius:14, fontSize:15, fontWeight:700, cursor:"pointer", ...F }}>
                 Export
               </button>
@@ -458,8 +501,14 @@ function App() {
   );
 }
 
-function renderApp() {
+// Expose renderApp globalement pour que saveKey() puisse l'appeler
+window._renderApp = function() {
   ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+};
+
+// Démarrage auto si clé déjà présente
+if (window.getKey()) {
+  window._renderApp();
 }
 </script>
 </body>
